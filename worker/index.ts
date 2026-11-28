@@ -37,11 +37,30 @@ interface KV {
     cursor?: string
   }>
 }
+/** Limiteur Cloudflare (gratuit, hors KV) : voir [[unsafe.bindings]] dans wrangler.toml. */
+interface RateLimit {
+  limit(o: { key: string }): Promise<{ success: boolean }>
+}
 interface Env {
   SUBS: KV
   VAPID_PRIVATE: string
   ADMIN_TOKEN?: string
   SITE_URL: string
+  /** 30 requêtes / min : toute écriture, par IP. */
+  LIMIT?: RateLimit
+  /** 5 / min : publications de photos, codes propriétaire, notifs « nouvel utilisateur ». */
+  STRICT?: RateLimit
+}
+
+const allowed = async (rl: RateLimit | undefined, key: string) => (rl ? (await rl.limit({ key })).success : true)
+
+/** Plafond quotidien par IP (KV) : protège le quota d'écritures gratuit contre un envoi en masse. */
+async function underDailyCap(env: Env, kind: string, ip: string, cap: number): Promise<boolean> {
+  const key = `cap:${kind}:${zurichStamp().slice(0, 10)}:${ip}`
+  const n = Number((await env.SUBS.get(key)) ?? '0')
+  if (n >= cap) return false
+  await env.SUBS.put(key, String(n + 1), { expirationTtl: 2 * 86_400 })
+  return true
 }
 interface Ctx {
   waitUntil(p: Promise<unknown>): void
@@ -146,8 +165,18 @@ async function readJson(req: Request): Promise<unknown> {
   }
 }
 
-const isAdmin = (req: Request, env: Env) =>
-  Boolean(env.ADMIN_TOKEN) && req.headers.get('Authorization') === `Bearer ${env.ADMIN_TOKEN}`
+/** Comparaison à temps constant (le temps de réponse ne révèle rien du jeton). */
+function isAdmin(req: Request, env: Env): boolean {
+  if (!env.ADMIN_TOKEN) return false
+  const a = new TextEncoder().encode(req.headers.get('Authorization') ?? '')
+  const b = new TextEncoder().encode(`Bearer ${env.ADMIN_TOKEN}`)
+  const subtle = crypto.subtle as SubtleCrypto & { timingSafeEqual?(a: Uint8Array, b: Uint8Array): boolean }
+  if (a.length !== b.length) return false
+  if (subtle.timingSafeEqual) return subtle.timingSafeEqual(a, b)
+  let diff = 0
+  for (let i = 0; i < a.length; i++) diff |= a[i]! ^ b[i]!
+  return diff === 0
+}
 
 export default {
   async fetch(req: Request, env: Env, ctx: Ctx): Promise<Response> {
@@ -163,6 +192,13 @@ export default {
       : {}
 
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors })
+
+    const ip = req.headers.get('CF-Connecting-IP') ?? 'inconnue'
+    const admin = isAdmin(req, env)
+    // Anti-abus : toute écriture est limitée par IP (le limiteur ne consomme pas d'écritures KV).
+    if (!admin && req.method !== 'GET' && !(await allowed(env.LIMIT, `w:${ip}`))) {
+      return json({ error: 'trop de requêtes' }, 429, cors)
+    }
 
     if (url.pathname === '/subscribe' && req.method === 'POST') {
       const body = (await readJson(req)) as
@@ -202,7 +238,6 @@ export default {
       const ask = parseSpotRequest(await readJson(req))
       if (!ask) return json({ error: 'demande invalide' }, 400, cors)
       // Anti-spam simple : une demande par minute et par adresse IP.
-      const ip = req.headers.get('CF-Connecting-IP') ?? 'inconnue'
       if (await env.SUBS.get(`rl:${ip}`)) return json({ error: 'trop de demandes' }, 429, cors)
       await env.SUBS.put(`rl:${ip}`, '1', { expirationTtl: 60 })
       const stored: SpotRequest & { at: string } = { ...ask, at: zurichStamp() }
@@ -253,7 +288,10 @@ export default {
         await env.SUBS.put(dev, '1')
         const total = Number((await env.SUBS.get(`devcount:${ping.mode}`)) ?? '0') + 1
         await env.SUBS.put(`devcount:${ping.mode}`, String(total))
-        ctx.waitUntil(owners(env).then((list) => broadcast(env, list, () => newUserMessage(ping.mode, total, env.SITE_URL))))
+        // Plafonné par IP : quelqu'un qui invente des identifiants en boucle ne peut pas inonder ton téléphone.
+        if (await allowed(env.STRICT, `dev:${ip}`)) {
+          ctx.waitUntil(owners(env).then((list) => broadcast(env, list, () => newUserMessage(ping.mode, total, env.SITE_URL))))
+        }
       }
       return json(null, 204, cors)
     }
@@ -317,9 +355,7 @@ export default {
     }
 
     if (url.pathname === '/claim' && req.method === 'POST') {
-      const ip = req.headers.get('CF-Connecting-IP') ?? 'inconnue'
-      if (await env.SUBS.get(`rlc:${ip}`)) return json({ error: 'attends un peu' }, 429, cors)
-      await env.SUBS.put(`rlc:${ip}`, '1', { expirationTtl: 60 })
+      if (!(await allowed(env.STRICT, `claim:${ip}`))) return json({ error: 'attends un peu' }, 429, cors)
       const body = (await readJson(req)) as { code?: unknown; endpoint?: unknown } | null
       const code = typeof body?.code === 'string' ? body.code.replace(/\D/g, '') : ''
       if (typeof body?.endpoint !== 'string' || code.length !== 8 || !(await env.SUBS.get(`claim:${code}`))) {
@@ -356,8 +392,9 @@ export default {
     const photos = await handlePhotos(req, url, {
       kv: env.SUBS,
       reply: (body, status, extra = {}) => json(body, status, { ...cors, ...extra }),
-      isAdmin: isAdmin(req, env),
-      ip: req.headers.get('CF-Connecting-IP') ?? 'inconnue',
+      isAdmin: admin,
+      ip,
+      canUpload: async () => (await allowed(env.STRICT, `photo:${ip}`)) && (await underDailyCap(env, 'photo', ip, 30)),
       notifyOwner: async (title, body, link) => broadcast(env, await owners(env), () => ({ title, body, url: link })),
       notifyFollowers: async (spot, title, body, link, exceptEndpoint) => {
         const skip = new Set((await owners(env)).map((o) => o.key)) // le propriétaire a déjà sa version

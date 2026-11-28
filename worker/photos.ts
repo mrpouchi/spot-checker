@@ -56,6 +56,8 @@ export interface PhotoDeps {
   reply: Reply
   isAdmin: boolean
   ip: string
+  /** Anti-spam : 5 photos / min et 30 / jour par IP. */
+  canUpload(): Promise<boolean>
   /** Prévient le propriétaire (notification avec lien de suppression). */
   notifyOwner(title: string, body: string, url: string): Promise<unknown>
   /** Prévient les abonnés qui suivent ce spot (hors propriétaire et hors auteur). */
@@ -80,11 +82,14 @@ export async function handlePhotos(req: Request, url: URL, d: PhotoDeps): Promis
     const spot = url.searchParams.get('spot')
     if (!isSpotId(spot)) return d.reply({ error: 'spot inconnu' }, 400)
     if (Number(req.headers.get('Content-Length') ?? 0) > PHOTO_MAX_BYTES) return d.reply({ error: 'photo trop lourde' }, 413)
+    if (!d.isAdmin && !(await d.canUpload())) return d.reply({ error: 'trop de photos, réessaie plus tard' }, 429)
     const now = Date.now()
     const takenParam = url.searchParams.get('taken')
     const taken = takenParam ? Number(takenParam) : now
     if (!validTakenAt(taken, now)) return d.reply({ error: 'heure de prise invalide' }, 400)
     const bytes = new Uint8Array(await req.arrayBuffer())
+    // Content-Length peut manquer (envoi par morceaux) : on revérifie la vraie taille.
+    if (bytes.length > PHOTO_MAX_BYTES) return d.reply({ error: 'photo trop lourde' }, 413)
     if (!isJpeg(bytes)) return d.reply({ error: 'photo invalide' }, 400)
 
     const entry: Entry = {
@@ -126,7 +131,13 @@ export async function handlePhotos(req: Request, url: URL, d: PhotoDeps): Promis
     const img = await d.kv.get(`img:${id}`, 'arrayBuffer')
     if (!img) return d.reply({ error: 'introuvable' }, 404)
     return new Response(img, {
-      headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=604800, immutable', 'Access-Control-Allow-Origin': '*' },
+      headers: {
+        'Content-Type': 'image/jpeg',
+        'X-Content-Type-Options': 'nosniff', // jamais interprétée comme une page, même si le fichier est piégé
+        'Content-Security-Policy': "default-src 'none'",
+        'Cache-Control': 'public, max-age=604800, immutable',
+        'Access-Control-Allow-Origin': '*',
+      },
     })
   }
 

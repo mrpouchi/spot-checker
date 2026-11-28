@@ -10,6 +10,19 @@ SITE_URL = "https://mrpouchi.github.io/spot-checker/"
 binding = "SUBS"
 id = "2096078c965f409c9926290c2a87847c"
 
+# Limiteurs anti-abus par IP (gratuits, n'utilisent pas le quota KV).
+[[unsafe.bindings]]
+name = "LIMIT"
+type = "ratelimit"
+namespace_id = "1001"
+simple = { limit = 30, period = 60 }
+
+[[unsafe.bindings]]
+name = "STRICT"
+type = "ratelimit"
+namespace_id = "1002"
+simple = { limit = 5, period = 60 }
+
 # Toutes les heures pile (UTC) ; la logique raisonne en heure de Zurich.
 [triggers]
 crons = ["0 * * * *"]

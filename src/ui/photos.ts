@@ -55,6 +55,7 @@ export async function upload(jpeg: Blob, spot: string, caption: string, taken: n
   const headers: Record<string, string> = { 'Content-Type': 'image/jpeg' }
   if (me) headers['X-Push-Endpoint'] = me
   const res = await fetch(`${PUSH_API}/photos?${q}`, { method: 'POST', headers, body: jpeg })
+  if (res.status === 429) throw new Error('trop')
   if (res.status === 400 && (await res.clone().json().catch(() => ({}))).error === 'heure de prise invalide') throw new Error('heure')
   if (!res.ok) throw new Error(`serveur ${res.status}`)
   const { token, ...photo } = (await res.json()) as Photo & { token?: string }

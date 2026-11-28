@@ -213,7 +213,7 @@ export function Compose(props: { draft: Draft | null; onClose(): void; onDone(p:
     } catch (err) {
       const m = err instanceof Error ? err.message : ''
       props.toast(
-        m === 'trop lourde' ? 'Photo trop lourde' : m === 'heure' ? 'Heure de prise invalide' : 'Envoi impossible',
+        m === 'trop lourde' ? 'Photo trop lourde' : m === 'heure' ? 'Heure de prise invalide' : m === 'trop' ? 'Trop de photos, réessaie plus tard' : 'Envoi impossible',
       )
     } finally {
       setBusy(false)
