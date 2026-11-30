@@ -30,10 +30,15 @@ describe('pluie mesurée MeteoSwiss', () => {
   it('UTC → heure de Zurich, et remplace la pluie prévue des heures mesurées', () => {
     expect(toZurich({ '2026-11-30T07:00': 1 })).toEqual({ '2026-11-30T08:00': 1 })
     const h = (time: string, precip: number, snow = 0) => ({ time, precip, snow, prob: 30 }) as unknown as Hour
-    const { hours, measured } = applyMeasured([h('2026-11-30T08:00', 0.4, 0.2), h('2026-11-30T09:00', 0.3)], { '2026-11-30T08:00': 0 })
-    expect(measured).toBe(1)
-    expect(hours[0]).toMatchObject({ precip: 0, snow: 0, prob: null }) // mesuré sec : ni pluie ni neige
-    expect(hours[1]).toMatchObject({ precip: 0.3 }) // pas encore mesuré : prévision gardée
+    const { hours, measured } = applyMeasured(
+      [h('2026-11-30T08:00', 0.4, 0.2), h('2026-11-30T09:00', 0.05), h('2026-11-30T10:00', 0.3), h('2026-11-30T11:00', 0.3)],
+      { '2026-11-30T08:00': 0, '2026-11-30T09:00': 0, '2026-11-30T10:00': 1.2 },
+    )
+    expect(measured).toBe(3)
+    expect(hours[0]).toMatchObject({ precip: 0.09, snow: 0, prob: null }) // « 0 » = sous le palier : bruine plafonnée, pas de neige
+    expect(hours[1]).toMatchObject({ precip: 0.05 }) // bruine prévue sous le palier : gardée telle quelle
+    expect(hours[2]).toMatchObject({ precip: 1.2 }) // pluie mesurée : prise
+    expect(hours[3]).toMatchObject({ precip: 0.3 }) // pas encore mesuré : prévision gardée
   })
 })
 

@@ -81,8 +81,17 @@ export function toZurich(series: RainSeries): RainSeries {
 }
 
 /**
+ * Le pluviomètre compte par paliers de 0,1 mm : « 0 » veut dire « moins de 0,1 mm dans l'heure ».
+ * Une bruine fine (ex. 29.11 au soir à Vidy) passe dessous tout en mouillant le béton.
+ */
+export const GAUGE_STEP = 0.1
+/** Plafond d’une bruine non comptée (juste sous le palier). */
+const GAUGE_BELOW = 0.09
+
+/**
  * Remplace la pluie prévue par la pluie mesurée pour les heures écoulées.
- * Pas de pluie mesurée → pas de neige non plus (rien n'est tombé).
+ * Mesure > 0 : on la prend. Mesure 0 : la bruine prévue est gardée, plafonnée sous le palier
+ * du pluviomètre (une vraie averse aurait été comptée), et pas de neige (rien de mesurable n'est tombé).
  */
 export function applyMeasured(hours: readonly Hour[], measured: RainSeries | undefined): { hours: Hour[]; measured: number } {
   if (!measured) return { hours: [...hours], measured: 0 }
@@ -91,7 +100,8 @@ export function applyMeasured(hours: readonly Hour[], measured: RainSeries | und
     const v = measured[h.time]
     if (v === undefined) return h
     n++
-    return { ...h, precip: v, snow: v > 0 ? h.snow : 0, prob: null }
+    if (v > 0) return { ...h, precip: v, prob: null }
+    return { ...h, precip: Math.min(h.precip, GAUGE_BELOW), snow: 0, prob: null }
   })
   return { hours: out, measured: n }
 }
