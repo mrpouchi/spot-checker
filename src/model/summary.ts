@@ -1,6 +1,7 @@
 import { CAL } from './calibration.ts'
 import type { Hour, Level, Nuance, SpotHour } from './drying.ts'
 import { simulate } from './drying.ts'
+import type { Observation } from './observations.ts'
 import { usable, type Spot } from './spots.ts'
 import { addDays, capitalize, dayDiff, dayOf, hourOf, nowIndex, weekday, weekdayLong, when } from './time.ts'
 
@@ -9,11 +10,19 @@ export interface SpotView {
   hours: Hour[]
   states: SpotHour[]
   now: number
+  /** Dernier constat sur place pris en compte (moins de 6 h). */
+  observed?: Observation
 }
 
-export function buildView(spot: Spot, hours: Hour[], stamp: string, factor = 1): SpotView {
+export function buildView(spot: Spot, hours: Hour[], stamp: string, factor = 1, observed?: Observation): SpotView {
   const now = nowIndex(hours, stamp)
-  return { spot, hours, states: simulate(hours, spot.kind, factor, now), now }
+  return { spot, hours, states: simulate(hours, spot.kind, factor, now, observed), now, ...(observed ? { observed } : {}) }
+}
+
+/** « Signalé mouillé à 15h01 » */
+export function observedLine(o: Observation): string {
+  const [h, m] = o.at.slice(11, 16).split(':')
+  return `Signalé ${o.said === 'wet' ? 'mouillé' : 'sec'} sur place à ${Number(h)}h${m}`
 }
 
 // ─── Mots ────────────────────────────────────────────────────────────────────

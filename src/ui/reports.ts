@@ -1,4 +1,5 @@
 /** Envoi des retours terrain au serveur, avec une file d'attente si on est hors ligne (au spot, réseau faible). */
+import { isObservation, type Observation } from '../model/observations.ts'
 import type { SentReport } from '../notify/reports.ts'
 import { PUSH_API } from './push.ts'
 
@@ -67,4 +68,12 @@ export function migrateLocalLog(log: readonly SentReport[]): void {
     return
   }
   if (log.length) writeQueue([...readQueue(), ...log])
+}
+
+/** Derniers constats des riders (tous spots, moins de 6 h). */
+export async function fetchRecent(): Promise<Observation[]> {
+  const res = await fetch(`${PUSH_API}/reports/recent`, { cache: 'no-cache' })
+  if (!res.ok) throw new Error(`serveur ${res.status}`)
+  const list = (await res.json()) as unknown
+  return Array.isArray(list) ? list.filter(isObservation) : []
 }

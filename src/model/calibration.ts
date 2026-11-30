@@ -68,6 +68,12 @@ export const CAL = {
     flooded: 2.0, // mm — au-dessus : fond inondé, pas rideable
   },
 
+  /**
+   * Constat « Mouillé » sur place : eau remise dans le modèle (mm), juste au-dessus du seuil « mouillé »,
+   * pour que le séchage reparte d'un état réaliste. « Sec » remet tout à zéro.
+   */
+  observed: { routeFilm: 0.2, wallFilm: 0.2, bottom: 0.4 },
+
   /** Retour terrain : ajuste la vitesse de séchage du spot. */
   feedback: { up: 1.2, down: 0.8, soft: 0.9, min: 0.5, max: 2 },
 } as const

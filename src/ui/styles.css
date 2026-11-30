@@ -1196,3 +1196,11 @@ button:focus-visible {
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
+
+.observed {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--accent, #0a84ff);
+}

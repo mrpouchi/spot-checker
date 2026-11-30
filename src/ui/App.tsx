@@ -8,7 +8,8 @@ import { DayList } from './DayList.tsx'
 import { InstallHint } from './InstallHint.tsx'
 import { Compose, Gallery, usePhotos, type Draft, type GalleryState } from './Photos.tsx'
 import { takenAt } from './photos.ts'
-import { flushReports, migrateLocalLog, sendReport } from './reports.ts'
+import { fetchRecent, flushReports, migrateLocalLog, sendReport } from './reports.ts'
+import { latestObservations, type Observation } from '../model/observations.ts'
 import { claimOwner, isSubscribed, pushSupport, refreshSubscription, subscribe, syncSpots, unsubscribe } from './push.ts'
 import { SkeletonCard, SpotCard } from './SpotCard.tsx'
 import { SpotsSheet } from './SpotsSheet.tsx'
@@ -44,6 +45,19 @@ export function App() {
     if (inBrowser && hasChosenSpots()) carrySpotsToInstall(readSpots())
   }, [])
   const photos = usePhotos()
+  // Constats des autres riders, rechargés au retour dans l'app.
+  const [recent, setRecent] = useState<Observation[]>([])
+  useEffect(() => {
+    const load = () => fetchRecent().then(setRecent, () => {})
+    void load()
+    const onVisible = () => document.visibilityState === 'visible' && void load()
+    document.addEventListener('visibilitychange', onVisible)
+    const every = window.setInterval(load, 5 * 60_000)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible)
+      clearInterval(every)
+    }
+  }, [])
   const [gallery, setGallery] = useState<GalleryState | null>(null)
   const [draft, setDraft] = useState<Draft | null>(null)
   const picker = useRef<HTMLInputElement>(null)
@@ -86,13 +100,15 @@ export function App() {
     try {
       const all = parseForecast(data.raw, SPOTS.length)
       const stamp = zurichStamp()
-      return SPOTS.flatMap((s, k) => (spots.includes(s.id) ? [buildView(s, all[k]!, stamp, feedback.factors[s.id])] : []))
+      // Le plus récent entre mes constats (immédiats) et ceux des autres riders.
+      const obs = latestObservations([...recent, ...feedback.log], stamp)
+      return SPOTS.flatMap((s, k) => (spots.includes(s.id) ? [buildView(s, all[k]!, stamp, feedback.factors[s.id], obs[s.id])] : []))
     } catch {
       return null
     }
     // `minute` fait avancer « maintenant » sans refetch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, feedback, minute, spots])
+  }, [data, feedback, minute, spots, recent])
 
   const report = (view: SpotView, said: Said) => {
     const cur = view.states[view.now]!
@@ -102,7 +118,7 @@ export function App() {
     writeFeedback(next)
     // Anonyme : sert à recalibrer le modèle pour tout le monde.
     sendReport({ ...r, ...(cur.nuance ? { nuance: cur.nuance } : {}) })
-    showToast('Merci, j’ajuste.')
+    showToast(said === 'wet' ? 'Merci, c’est noté : mouillé pour tout le monde' : 'Merci, c’est noté : sec pour tout le monde')
   }
 
 

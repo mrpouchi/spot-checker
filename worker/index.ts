@@ -20,6 +20,7 @@ import { VAPID_PUBLIC } from '../src/notify/keys.ts'
 import { bodyFor, planNotification, type NotifyState } from '../src/notify/plan.ts'
 import { followersOf } from '../src/notify/photos.ts'
 import { parseReport } from '../src/notify/reports.ts'
+import { latestObservations, type Observation } from '../src/model/observations.ts'
 import { newUserMessage, parsePing, pingKey, summarize } from '../src/notify/stats.ts'
 import { parseSpotRequest, parseSpots, type SpotRequest } from '../src/notify/requests.ts'
 import { parseSubscription, sendPush, type PushSub, type Vapid } from '../src/notify/webpush.ts'
@@ -261,7 +262,17 @@ export default {
       await env.SUBS.put(`fb:${Date.now()}:${crypto.randomUUID().slice(0, 8)}`, JSON.stringify({ ...report, received: Date.now() }), {
         expirationTtl: 365 * 86_400,
       })
+      // Dernier constat par spot, visible par tous (heure du serveur : on ne se fie pas à l'horloge du téléphone).
+      const recent = JSON.parse((await env.SUBS.get('recent')) ?? '{}') as { [spot: string]: Observation }
+      recent[report.spot] = { spot: report.spot, said: report.said, at: zurichStamp().slice(0, 16) }
+      await env.SUBS.put('recent', JSON.stringify(recent))
       return json({ ok: true }, 201, cors)
+    }
+
+    if (url.pathname === '/reports/recent' && req.method === 'GET') {
+      const recent = JSON.parse((await env.SUBS.get('recent')) ?? '{}') as { [spot: string]: Observation }
+      const fresh = Object.values(latestObservations(Object.values(recent), zurichStamp()))
+      return json(fresh, 200, { ...cors, 'Cache-Control': 'public, max-age=30' })
     }
 
     if (url.pathname === '/reports' && req.method === 'GET') {

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'preact/hooks'
 import type { Said } from '../model/feedback.ts'
-import { reason, statusWord, verdict, type SpotView } from '../model/summary.ts'
+import { observedLine, reason, statusWord, verdict, type SpotView } from '../model/summary.ts'
 import type { Photo } from '../notify/photos.ts'
 import { HourStrip } from './HourStrip.tsx'
 import { PhotoRow } from './Photos.tsx'
@@ -33,6 +33,7 @@ export function SpotCard({ view, photos, onReport, onOpenPhoto, onAddPhoto }: Pr
       </div>
       <p class="verdict">{verdict(view)}</p>
       <p class="reason">{reason(view)}</p>
+      {view.observed && <p class="observed">{observedLine(view.observed)}</p>}
       <HourStrip view={view} />
       <PhotoRow photos={photos} onOpen={onOpenPhoto} />
       <div class="feedback">

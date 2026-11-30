@@ -166,3 +166,26 @@ describe('verdicts', () => {
     expect(changed({ q: 'none', s: -1, e: -1 }, { q: 'none', s: -1, e: -1 })).toBe(false)
   })
 })
+
+// ─── Constats sur place ──────────────────────────────────────────────────────
+
+describe('constat sur place', () => {
+  const idx = (hours: Hour[], time: string) => hours.findIndex((h) => h.time === time)
+
+  it('« Mouillé » rend le spot mouillé tout de suite, puis il resèche', () => {
+    const hours = weather(NOVEMBER)
+    const base = simulate(hours, 'bowl')
+    expect(base[idx(hours, at(D, 15))]!.level).toBe('dry')
+    const s = simulate(hours, 'bowl', 1, 0, { said: 'wet', at: `${day(D)}T14:05` })
+    expect(s[idx(hours, at(D, 14))]!.level).toBe('dry') // avant le constat : inchangé
+    expect(s[idx(hours, at(D, 15))]!.level).toBe('wet') // créneau du constat
+    expect(s[idx(hours, at(D + 2, 15))]!.level).not.toBe('wet') // le modèle reprend la main
+  })
+
+  it('« Sec » efface l’eau simulée', () => {
+    const hours = weather(NOVEMBER, (_h, d, hour) => (d === D && hour === 10 ? { precip: 3 } : {}))
+    expect(simulate(hours, 'bowl')[idx(hours, at(D, 13))]!.level).not.toBe('dry')
+    const s = simulate(hours, 'bowl', 1, 0, { said: 'dry', at: `${day(D)}T12:30` })
+    expect(s[idx(hours, at(D, 13))]!.level).toBe('dry')
+  })
+})

@@ -62,7 +62,15 @@ function dewDeposit(h: Hour): number {
  * `factor` multiplie la vitesse de séchage (retour terrain de l'utilisateur).
  * `nowIndex` : les heures à partir de cet index sont des prévisions (risque d'averse possible).
  */
-export function simulate(hours: readonly Hour[], kind: SpotKind, factor = 1, nowIndex = 0): SpotHour[] {
+export function simulate(
+  hours: readonly Hour[],
+  kind: SpotKind,
+  factor = 1,
+  nowIndex = 0,
+  observed?: { said: 'dry' | 'wet'; at: string },
+): SpotHour[] {
+  // Constat sur place : appliqué au créneau qui contient l'heure du constat (créneau = heure qui se termine à `time`).
+  const obsIndex = observed ? hours.findIndex((h) => h.time >= observed.at) : -1
   const p = CAL.physics
   let film = 0 // route : film d'eau ; bowl : parois
   let bottom = 0 // bowl : flaques au fond
@@ -107,7 +115,20 @@ export function simulate(hours: readonly Hour[], kind: SpotKind, factor = 1, now
       bottom = Math.max(0, bottom - (e * c.bottomEvap + c.drain * factor))
     }
 
-    // 3. Statut
+    // 3. Constat sur place : la réalité remplace le bilan simulé, le modèle repart de là.
+    if (i === obsIndex && observed) {
+      const o = CAL.observed
+      if (observed.said === 'dry') {
+        film = 0
+        bottom = 0
+      } else {
+        film = Math.max(film, kind === 'route' ? o.routeFilm : o.wallFilm)
+        if (kind === 'bowl') bottom = Math.max(bottom, o.bottom)
+        lastInput = 'rain'
+      }
+    }
+
+    // 4. Statut
     const risk = i >= nowIndex && (h.prob ?? 0) >= CAL.riskProbability
     out.push({ time: h.time, risk, ...classify(kind, h, film, bottom, snowpack, lastInput) })
   })
