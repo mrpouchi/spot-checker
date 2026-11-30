@@ -8,6 +8,8 @@ import { DayList } from './DayList.tsx'
 import { InstallHint } from './InstallHint.tsx'
 import { Compose, Gallery, usePhotos, type Draft, type GalleryState } from './Photos.tsx'
 import { takenAt } from './photos.ts'
+import { fetchRain, readRain, type MeasuredRain } from './rain.ts'
+import { withMeasuredRain } from '../model/rain.ts'
 import { fetchRecent, flushReports, migrateLocalLog, sendReport } from './reports.ts'
 import { latestObservations, type Observation } from '../model/observations.ts'
 import { claimOwner, isSubscribed, pushSupport, refreshSubscription, subscribe, syncSpots, unsubscribe } from './push.ts'
@@ -32,6 +34,7 @@ function useToast() {
 
 export function App() {
   const [data, setData] = useState<Cached | null>(readCache)
+  const [rain, setRain] = useState<MeasuredRain | null>(readRain)
   const [loading, setLoading] = useState(false)
   const [failed, setFailed] = useState(false)
   const [feedback, setFeedback] = useState(readFeedback)
@@ -68,6 +71,8 @@ export function App() {
   const refresh = useCallback(async () => {
     setLoading(true)
     try {
+      // Pluie mesurée en parallèle ; son échec n'empêche pas la prévision.
+      void fetchRain().then(setRain, () => {})
       const raw = await fetchForecast(SPOTS)
       parseForecast(raw, SPOTS.length) // valide avant de remplacer le cache
       const next = { at: Date.now(), raw }
@@ -102,13 +107,13 @@ export function App() {
       const stamp = zurichStamp()
       // Le plus récent entre mes constats (immédiats) et ceux des autres riders.
       const obs = latestObservations([...recent, ...feedback.log], stamp)
-      return SPOTS.flatMap((s, k) => (spots.includes(s.id) ? [buildView(s, all[k]!, stamp, feedback.factors[s.id], obs[s.id])] : []))
+      return SPOTS.flatMap((s, k) => (spots.includes(s.id) ? [buildView(s, withMeasuredRain(s, all[k]!, rain), stamp, feedback.factors[s.id], obs[s.id])] : []))
     } catch {
       return null
     }
     // `minute` fait avancer « maintenant » sans refetch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, feedback, minute, spots, recent])
+  }, [data, feedback, minute, spots, recent, rain])
 
   const report = (view: SpotView, said: Said) => {
     const cur = view.states[view.now]!
@@ -278,7 +283,8 @@ export function App() {
       <footer class="foot">
         <p>Estimation : vérifie toujours sur place.</p>
         <p>
-          Météo MeteoSwiss via <a href="https://open-meteo.com/">Open-Meteo</a>
+          Pluie mesurée : pluviomètres MeteoSwiss (Pully, Aigle). Prévisions : MeteoSwiss, DWD et Météo-France via{' '}
+          <a href="https://open-meteo.com/">Open-Meteo</a>
         </p>
         {support === 'ok' && (
           <button type="button" class="text-btn" onClick={() => void togglePush()} disabled={pushBusy}>

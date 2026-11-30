@@ -1,3 +1,5 @@
+import type { StationId } from './rain.ts'
+
 /** Modèle de séchage : bowl (parois + flaques au fond) ou surface plate en enrobé. */
 export type SpotKind = 'bowl' | 'route'
 
@@ -18,10 +20,12 @@ export interface Spot {
   about: string
   /** Dans une phrase : « Nouvelle photo partagée {at} ». */
   at: string
+  /** Pluviomètre MeteoSwiss de référence (pluie mesurée des heures passées). */
+  station: StationId
 }
 
 export const SPOTS: readonly Spot[] = [
-  { id: 'bowl', kind: 'bowl', name: 'Bowl de Vidy', short: 'Bowl', lat: 46.517, lon: 6.595, open: 8, close: 20, lit: true, about: 'Bowl · éclairé jusqu’à 20h', at: 'au bowl de Vidy' },
+  { id: 'bowl', kind: 'bowl', name: 'Bowl de Vidy', short: 'Bowl', lat: 46.517, lon: 6.595, open: 8, close: 20, lit: true, about: 'Bowl · éclairé jusqu’à 20h', at: 'au bowl de Vidy', station: 'puy' },
   // Derrière la patinoire, ~1260 m (OpenStreetMap : leisure=track, cycling=pump_track, surface=asphalt).
   // Enrobé qui draine bien : même modèle que le bitume. Neige en hiver (simulée) ; pas d'éclairage connu.
   {
@@ -36,6 +40,7 @@ export const SPOTS: readonly Spot[] = [
     lit: false,
     about: 'Pumptrack · enrobé · 1260 m · de jour',
     at: 'au pumptrack de Leysin',
+    station: 'aig', // Aigle, 7 km, 400 m plus bas : dit s'il a plu, la neige reste celle du modèle
   },
   // OpenStreetMap way 1467629458 (cycling=pump_track, surface=asphalt) ; une piste en terre voisine n'est pas suivie.
   // Enrobé : même modèle que le bitume ; pas d'éclairage connu.
@@ -51,6 +56,7 @@ export const SPOTS: readonly Spot[] = [
     lit: false,
     about: 'Pumptrack · enrobé · de jour',
     at: 'au pumptrack de Jouxtens',
+    station: 'puy',
   },
 ]
 
@@ -66,5 +72,5 @@ export function usable(spot: Spot, h: { time: string; isDay: boolean }): boolean
  */
 export const RETIRED_SPOTS: readonly Spot[] = [
   // Route du lac, retirée le 2026-11-28. Point central du trajet Ouchy (46.507, 6.627) → UNIL Dorigny (46.521, 6.578).
-  { id: 'route', kind: 'route', name: 'Route du lac · Ouchy → UNIL', short: 'Route', lat: 46.514, lon: 6.603, open: 0, close: 24, lit: false, about: 'Bord du lac · de jour', at: 'sur la route du lac' },
+  { id: 'route', kind: 'route', name: 'Route du lac · Ouchy → UNIL', short: 'Route', lat: 46.514, lon: 6.603, open: 0, close: 24, lit: false, about: 'Bord du lac · de jour', at: 'sur la route du lac', station: 'puy' },
 ]

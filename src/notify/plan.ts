@@ -5,6 +5,7 @@
  */
 import type { Hour } from '../model/drying.ts'
 import { SPOTS } from '../model/spots.ts'
+import type { Observation } from '../model/observations.ts'
 import { buildView, changed, todayLine, type TodaySignature } from '../model/summary.ts'
 import { dayOf, longDate } from '../model/time.ts'
 
@@ -38,12 +39,18 @@ export function bodyFor(plan: NotifyPlan, spots?: readonly string[]): string | n
   return plan.kind === 'update' ? `Changement :\n${lines.join('\n')}` : lines.join('\n')
 }
 
-export function planNotification(all: Hour[][], stamp: string, state: NotifyState, force = false): NotifyPlan {
+export function planNotification(
+  all: Hour[][],
+  stamp: string,
+  state: NotifyState,
+  force = false,
+  observed: Record<string, Observation> = {},
+): NotifyPlan {
   const today = stamp.slice(0, 10)
   const hour = Number(stamp.slice(11, 13))
   const start = `${today}T${String(DAILY_HOUR).padStart(2, '0')}:00`
 
-  const views = SPOTS.map((s, k) => buildView(s, all[k]!, stamp))
+  const views = SPOTS.map((s, k) => buildView(s, all[k]!, stamp, 1, observed[s.id]))
   const lines = views.map((v) => {
     const dayStart = Math.max(0, v.hours.findIndex((h) => h.time >= start))
     return { id: v.spot.id, ...todayLine(v, dayStart) }

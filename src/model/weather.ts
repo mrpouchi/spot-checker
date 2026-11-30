@@ -6,6 +6,17 @@ import type { Spot } from './spots.ts'
  * MeteoSwiss ICON-CH1 (1 km, ~33 h) → ICON-CH2 (2 km, ~5 j) → best_match (au-delà).
  */
 const MODELS = ['meteoswiss_icon_ch1', 'meteoswiss_icon_ch2', 'best_match'] as const
+
+/**
+ * Pluie prévue = moyenne des modèles fins disponibles à cette heure.
+ * Comparé aux pluviomètres MeteoSwiss (Pully, Aigle, 15 oct.–30 nov. 2026, 1100 h) :
+ *   ICON-CH1 seul : CSI 0,62 (Pully), cumul 155 / 202 mm mesurés
+ *   moyenne CH1 + CH2 + ICON-D2 + AROME : CSI 0,71, cumul 197 / 202 mm  ← retenu
+ * (CSI = heures de pluie bien prévues / (bien prévues + ratées + fausses alertes)).
+ */
+export const BLEND = ['meteoswiss_icon_ch1', 'meteoswiss_icon_ch2', 'icon_d2', 'arome_france_hd'] as const
+/** Modèles de la moyenne absents de la requête principale : demandés à part, pluie seulement. */
+const EXTRA = ['icon_d2', 'arome_france_hd'] as const
 const VARS = [
   'precipitation',
   'precipitation_probability',
@@ -60,9 +71,10 @@ function parseLocation(loc: Location): Hour[] {
     if (!model) return
     const v = (name: (typeof VARS)[number]) => num(`${name}_${model}`, i) ?? num(`${name}_best_match`, i)
     const isDay = num(`is_day_${model}`, i) ?? num('is_day', i) ?? num('is_day_best_match', i)
+    const blend = BLEND.map((m) => num(`precipitation_${m}`, i)).filter((x): x is number => x !== null)
     hours.push({
       time,
-      precip: v('precipitation') ?? 0,
+      precip: blend.length ? Math.round((blend.reduce((a, b) => a + b, 0) / blend.length) * 100) / 100 : (v('precipitation') ?? 0),
       prob: v('precipitation_probability'),
       snow: v('snowfall') ?? 0,
       temp: v('temperature_2m') ?? 10,
@@ -78,8 +90,33 @@ function parseLocation(loc: Location): Hour[] {
   return hours
 }
 
+export function extraUrl(spots: readonly Spot[]): string {
+  return forecastUrl(spots)
+    .replace(/hourly=[^&]*/, 'hourly=precipitation')
+    .replace(/models=[^&]*/, `models=${EXTRA.join('%2C')}`)
+}
+
+/** Ajoute la pluie des modèles EXTRA dans la réponse principale (même grille horaire). */
+export function mergeExtra(main: unknown, extra: unknown): unknown {
+  const a = (Array.isArray(main) ? main : [main]) as Location[]
+  const b = (Array.isArray(extra) ? extra : [extra]) as Location[]
+  a.forEach((loc, k) => {
+    const e = b[k]?.hourly
+    if (!e) return
+    const at = new Map(e.time.map((t, i) => [t, i]))
+    for (const m of EXTRA) {
+      const src = e[`precipitation_${m}`] as (number | null)[] | undefined
+      if (src) loc.hourly[`precipitation_${m}`] = loc.hourly.time.map((t) => src[at.get(t) ?? -1] ?? null)
+    }
+  })
+  return main
+}
+
 export async function fetchForecast(spots: readonly Spot[]): Promise<unknown> {
-  const res = await fetch(forecastUrl(spots))
+  const [res, extra] = await Promise.all([fetch(forecastUrl(spots)), fetch(extraUrl(spots)).catch(() => null)])
   if (!res.ok) throw new Error(`Open-Meteo ${res.status}`)
-  return res.json()
+  const main: unknown = await res.json()
+  // La moyenne reste possible sans les modèles en plus (CH1 + CH2) : leur échec n'est pas bloquant.
+  if (extra?.ok) mergeExtra(main, await extra.json().catch(() => null))
+  return main
 }

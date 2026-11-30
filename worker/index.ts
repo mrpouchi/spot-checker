@@ -21,6 +21,8 @@ import { bodyFor, planNotification, type NotifyState } from '../src/notify/plan.
 import { followersOf } from '../src/notify/photos.ts'
 import { parseReport } from '../src/notify/reports.ts'
 import { latestObservations, type Observation } from '../src/model/observations.ts'
+import { withMeasuredRain } from '../src/model/rain.ts'
+import { handleRain, measuredRain } from './rain.ts'
 import { newUserMessage, parsePing, pingKey, summarize } from '../src/notify/stats.ts'
 import { parseSpotRequest, parseSpots, type SpotRequest } from '../src/notify/requests.ts'
 import { parseSubscription, sendPush, type PushSub, type Vapid } from '../src/notify/webpush.ts'
@@ -126,9 +128,13 @@ async function broadcast(env: Env, targets: { key: string; rec: Record }[], mess
 
 async function run(env: Env, force: boolean) {
   const stamp = zurichStamp()
-  const all = parseForecast(await fetchForecast(SPOTS), SPOTS.length)
+  // Prévision (moyenne de 4 modèles) + pluie mesurée pour le passé + constats des riders.
+  const [raw, rain] = await Promise.all([fetchForecast(SPOTS), measuredRain().catch(() => null)])
+  const all = parseForecast(raw, SPOTS.length).map((hours, k) => withMeasuredRain(SPOTS[k]!, hours, rain))
+  const recent = JSON.parse((await env.SUBS.get('recent')) ?? '{}') as { [spot: string]: Observation }
+  const observed = latestObservations(Object.values(recent), stamp)
   const state = JSON.parse((await env.SUBS.get('state')) ?? '{}') as NotifyState
-  const plan = planNotification(all, stamp, state, force)
+  const plan = planNotification(all, stamp, state, force, observed)
   if (plan.kind === 'none') return { stamp, kind: plan.kind }
 
   const result = await broadcast(env, await allRecords(env), (rec) => {
@@ -268,6 +274,8 @@ export default {
       await env.SUBS.put('recent', JSON.stringify(recent))
       return json({ ok: true }, 201, cors)
     }
+
+    if (url.pathname === '/rain' && req.method === 'GET') return handleRain(cors)
 
     if (url.pathname === '/reports/recent' && req.method === 'GET') {
       const recent = JSON.parse((await env.SUBS.get('recent')) ?? '{}') as { [spot: string]: Observation }
