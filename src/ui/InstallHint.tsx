@@ -1,3 +1,4 @@
+import { Button, Glass } from 'glisse'
 import { useEffect, useState } from 'preact/hooks'
 
 /** Événement Chrome/Android (pas encore dans lib.dom). */
@@ -87,7 +88,7 @@ export function InstallHint() {
   }
 
   return (
-    <section class="card install" aria-label="Installer l’app">
+    <Glass className="card install" role="region" aria-label="Installer l’app">
       <img class="install-icon" src={`${import.meta.env.BASE_URL}apple-touch-icon.png`} alt="" width="40" height="40" />
       <div class="install-text">
         <p class="install-title">Installe Spot Checker</p>
@@ -97,18 +98,18 @@ export function InstallHint() {
               Menu <ShareIcon /> Partager, puis « Sur l’écran d’accueil » pour recevoir les notifications.
             </p>
             {!demo && (
-              <button type="button" class="text-btn install-btn" onClick={() => setDemo(true)}>
+              <Button size="sm" className="install-btn" onClick={() => setDemo(true)}>
                 Voir comment (12 s)
-              </button>
+              </Button>
             )}
           </>
         ) : (
           <p class="install-steps">Pour l’ouvrir en un geste et recevoir les notifications.</p>
         )}
         {mode === 'android' && (
-          <button type="button" class="text-btn install-btn" onClick={() => void install()}>
+          <Button size="sm" variant="filled" className="install-btn" onClick={() => void install()}>
             Installer
-          </button>
+          </Button>
         )}
       </div>
       {demo && (
@@ -125,11 +126,13 @@ export function InstallHint() {
           aria-label="Vidéo : ajouter Spot Checker à l’écran d’accueil depuis Safari"
         />
       )}
-      <button type="button" class="install-close" aria-label="Fermer" onClick={dismiss}>
-        <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
-          <path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-        </svg>
-      </button>
-    </section>
+      <Button size="sm" className="install-close" aria-label="Fermer" icon={<CloseIcon />} onClick={dismiss} />
+    </Glass>
   )
 }
+
+const CloseIcon = () => (
+  <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+    <path d="M2 2l8 8M10 2l-8 8" />
+  </svg>
+)

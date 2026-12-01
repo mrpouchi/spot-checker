@@ -13,6 +13,7 @@
     "worker:dev": "wrangler dev"
   },
   "dependencies": {
+    "glisse": "^1.0.1",
     "preact": "^10.29.8"
   },
   "devDependencies": {

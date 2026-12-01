@@ -1,5 +1,7 @@
+import { Button, Switch } from 'glisse'
 import { useState } from 'preact/hooks'
 import { SPOTS } from '../model/spots.ts'
+import { Backdrop } from './Backdrop.tsx'
 import { useModal } from './modal.ts'
 
 /** Premier lancement : on choisit ses spots avant tout, pour une app épurée dès le départ. */
@@ -18,6 +20,7 @@ export function Welcome({ open, onDone }: { open: boolean; onDone(ids: string[])
       aria-labelledby="welcome-title"
       onCancel={(e) => e.preventDefault()} // il faut choisir
     >
+      <Backdrop />
       <div class="welcome-body">
         <img class="welcome-icon" src={`${import.meta.env.BASE_URL}apple-touch-icon.png`} alt="" width="64" height="64" />
         <h1 id="welcome-title">Tes spots</h1>
@@ -31,7 +34,7 @@ export function Welcome({ open, onDone }: { open: boolean; onDone(ids: string[])
                   <span class="row-title">{s.name}</span>
                   <span class="row-sub">{s.about}</span>
                 </span>
-                <input type="checkbox" role="switch" class="switch" checked={picked.includes(s.id)} onChange={() => toggle(s.id)} />
+                <Switch checked={picked.includes(s.id)} onCheckedChange={() => toggle(s.id)} />
               </label>
             </li>
           ))}
@@ -40,9 +43,9 @@ export function Welcome({ open, onDone }: { open: boolean; onDone(ids: string[])
       </div>
 
       <div class="welcome-foot">
-        <button type="button" class="btn-primary" disabled={picked.length === 0} onClick={() => onDone(picked)}>
+        <Button variant="filled" size="lg" className="btn-primary" disabled={picked.length === 0} onClick={() => onDone(picked)}>
           {picked.length === 0 ? 'Choisis au moins un spot' : 'C’est parti'}
-        </button>
+        </Button>
       </div>
     </dialog>
   )

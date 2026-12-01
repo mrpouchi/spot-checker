@@ -1,8 +1,9 @@
+import { Button, Input, Sheet } from 'glisse'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { SPOTS } from '../model/spots.ts'
 import { CAPTION_MAX, PHOTO_TTL_DAYS, ago, timesLine, validTakenAt, type Photo } from '../notify/photos.ts'
 import { ZoomImg } from './ZoomImg.tsx'
-import { closeOnBackdrop, useModal, useSwipeDown } from './modal.ts'
+import { useModal, useSwipeDown } from './modal.ts'
 import { compress, fetchFeed, myToken, photoUrl, remove, report, upload } from './photos.ts'
 
 const spotName = (id: string) => SPOTS.find((s) => s.id === id)?.name ?? ''
@@ -117,9 +118,7 @@ export function Gallery(props: {
         <div ref={body} class="viewer-body">
           <div class="viewer-top">
             <span>{photos.length > 1 ? `${index + 1} / ${photos.length}` : ''}</span>
-            <button type="button" class="text-btn" onClick={onClose}>
-              OK
-            </button>
+            <Button onClick={onClose}>OK</Button>
           </div>
           <div ref={track} class={zoomed ? 'gallery zoomed' : 'gallery'} onScroll={onScroll}>
             {photos.map((x, i) => (
@@ -144,20 +143,19 @@ export function Gallery(props: {
                 const token = state.del ?? myToken(p.id)
                 if (!token) {
                   return (
-                    <button type="button" class="text-btn muted" disabled={busy} onClick={() => void act(() => report(p.id), props.onReported)}>
+                    <Button loading={busy} onClick={() => void act(() => report(p.id), props.onReported)}>
                       Signaler
-                    </button>
+                    </Button>
                   )
                 }
                 return (
-                  <button
-                    type="button"
-                    class="text-btn danger"
-                    disabled={busy}
+                  <Button
+                    destructive
+                    loading={busy}
                     onClick={() => (confirm ? void act(() => remove(p.id, token), () => props.onDeleted(p.id)) : setConfirm(true))}
                   >
                     {confirm ? 'Confirmer' : 'Supprimer'}
-                  </button>
+                  </Button>
                 )
               })()}
             </div>
@@ -187,8 +185,6 @@ const fromLocalInput = (v: string) => new Date(v).getTime()
 /** Publier une photo pour un spot (choisi depuis sa carte). */
 export function Compose(props: { draft: Draft | null; onClose(): void; onDone(p: Photo): void; toast(msg: string): void }) {
   const { draft, onClose } = props
-  const dialog = useModal(draft !== null)
-  useSwipeDown(dialog, onClose, { active: draft !== null })
   const [caption, setCaption] = useState('')
   const [when, setWhen] = useState('')
   const [busy, setBusy] = useState(false)
@@ -221,18 +217,18 @@ export function Compose(props: { draft: Draft | null; onClose(): void; onDone(p:
   }
 
   return (
-    <dialog ref={dialog} class="sheet" tabIndex={-1} aria-labelledby="compose-title" onCancel={(e) => { e.preventDefault(); onClose() }} onClick={(e) => closeOnBackdrop(e, onClose)}>
-      <form onSubmit={(e) => void publish(e)}>
-        <div class="grabber" aria-hidden="true" />
-        <div class="sheet-head">
-          <button type="button" class="text-btn muted" onClick={onClose}>
-            Annuler
-          </button>
-          <h2 id="compose-title">{draft ? spotName(draft.spot) : 'Nouvelle photo'}</h2>
-          <button type="submit" class="text-btn" disabled={busy || !takenOk}>
-            {busy ? 'Envoi…' : 'Publier'}
-          </button>
-        </div>
+    <Sheet
+      open={draft !== null}
+      onOpenChange={(o) => !o && onClose()}
+      title={draft ? spotName(draft.spot) : 'Nouvelle photo'}
+      closeButton
+      action={
+        <Button type="submit" form="compose" variant="filled" loading={busy} disabled={!takenOk}>
+          Publier
+        </Button>
+      }
+    >
+      <form id="compose" onSubmit={(e) => void publish(e)}>
         {draft && <img class="compose-preview" src={draft.preview} alt="Aperçu de la photo" />}
         <label class="compose-when">
           <span class="compose-when-label">Prise</span>
@@ -257,16 +253,16 @@ export function Compose(props: { draft: Draft | null; onClose(): void; onDone(p:
                   ? 'Heure inconnue : ajuste-la si tu as pris la photo plus tôt.'
                   : ago(takenMs)}
         </p>
-        <input
-          class="compose-caption"
-          type="text"
+        <Input
+          className="compose-caption"
+          aria-label="Légende"
           placeholder="Légende (facultatif) · ex. flaques au fond"
           maxLength={CAPTION_MAX}
           value={caption}
-          onInput={(e) => setCaption(e.currentTarget.value)}
+          onValueChange={setCaption}
         />
         <p class="group-note">Visible par tous pendant {PHOTO_TTL_DAYS} jours. Évite les visages reconnaissables.</p>
       </form>
-    </dialog>
+    </Sheet>
   )
 }

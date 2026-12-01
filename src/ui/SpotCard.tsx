@@ -1,3 +1,4 @@
+import { Button, Glass } from 'glisse'
 import { useEffect, useRef } from 'preact/hooks'
 import type { Said } from '../model/feedback.ts'
 import { observedLine, reason, statusWord, verdict, type SpotView } from '../model/summary.ts'
@@ -25,7 +26,7 @@ export function SpotCard({ view, photos, onReport, onOpenPhoto, onAddPhoto }: Pr
 
   const id = `spot-${view.spot.id}`
   return (
-    <section class="card spot" aria-labelledby={id}>
+    <Glass className="card spot" role="region" aria-labelledby={id}>
       <p class="eyebrow">{view.spot.name}</p>
       <div class="status" key={word} data-fade={changed || undefined}>
         <span class={`dot l-${cur.level}`} aria-hidden="true" />
@@ -38,32 +39,17 @@ export function SpotCard({ view, photos, onReport, onOpenPhoto, onAddPhoto }: Pr
       <PhotoRow photos={photos} onOpen={onOpenPhoto} />
       <div class="feedback">
         <span>Tu y es ?</span>
-        <button type="button" class="feedback-photo" aria-label={`Ajouter une photo · ${view.spot.short}`} onClick={onAddPhoto}>
-          <svg viewBox="0 0 24 20" width="22" height="18" aria-hidden="true">
-            <path
-              d="M3 5.5h3.6l1.7-2.5h7.4l1.7 2.5H21a1.5 1.5 0 0 1 1.5 1.5v10A1.5 1.5 0 0 1 21 18.5H3A1.5 1.5 0 0 1 1.5 17V7A1.5 1.5 0 0 1 3 5.5z"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.7"
-              stroke-linejoin="round"
-            />
-            <circle cx="12" cy="11.5" r="3.6" fill="none" stroke="currentColor" stroke-width="1.7" />
-          </svg>
-        </button>
-        <button type="button" onClick={() => onReport('dry')}>
-          Sec
-        </button>
-        <button type="button" onClick={() => onReport('wet')}>
-          Mouillé
-        </button>
+        <Button aria-label={`Ajouter une photo · ${view.spot.short}`} icon={<CameraIcon />} onClick={onAddPhoto} />
+        <Button onClick={() => onReport('dry')}>Sec</Button>
+        <Button onClick={() => onReport('wet')}>Mouillé</Button>
       </div>
-    </section>
+    </Glass>
   )
 }
 
 export function SkeletonCard() {
   return (
-    <section class="card spot skeleton" aria-hidden="true">
+    <Glass className="card spot skeleton" aria-hidden="true">
       <p class="eyebrow">
         <i style={{ width: '45%' }} />
       </p>
@@ -87,6 +73,13 @@ export function SkeletonCard() {
         <div class="strip-ticks" />
       </div>
       <div class="feedback" />
-    </section>
+    </Glass>
   )
 }
+
+const CameraIcon = () => (
+  <svg viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
+    <path d="M3 5.5h3.6l1.7-2.5h7.4l1.7 2.5H21a1.5 1.5 0 0 1 1.5 1.5v10A1.5 1.5 0 0 1 21 18.5H3A1.5 1.5 0 0 1 1.5 17V7A1.5 1.5 0 0 1 3 5.5z" />
+    <circle cx="12" cy="11.5" r="3.6" />
+  </svg>
+)

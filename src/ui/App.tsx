@@ -1,9 +1,11 @@
+import { Button, Glass } from 'glisse'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { addReport, type Said } from '../model/feedback.ts'
 import { SPOTS } from '../model/spots.ts'
 import { buildView, type SpotView } from '../model/summary.ts'
 import { zurichStamp } from '../model/time.ts'
 import { fetchForecast, parseForecast } from '../model/weather.ts'
+import { Backdrop } from './Backdrop.tsx'
 import { DayList } from './DayList.tsx'
 import { InstallHint } from './InstallHint.tsx'
 import { Compose, Gallery, usePhotos, type Draft, type GalleryState } from './Photos.tsx'
@@ -209,37 +211,15 @@ export function App() {
 
   return (
     <main class="app">
+      <Backdrop />
       <header class="top">
         <h1 class="title" onTouchStart={startPress} onTouchEnd={cancelPress} onTouchMove={cancelPress} onTouchCancel={cancelPress} onContextMenu={(e) => e.preventDefault()}>
           Spot Checker
         </h1>
         <div class="top-meta">
           {updated && <span>Mis à jour {updated}</span>}
-          <button type="button" class="icon-btn" aria-label="Mes spots" onClick={() => setSheet(true)}>
-            <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
-              <path
-                d="M3 6h7M14 6h3M3 14h3M10 14h7"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.8"
-                stroke-linecap="round"
-              />
-              <circle cx="12" cy="6" r="2" fill="none" stroke="currentColor" stroke-width="1.8" />
-              <circle cx="8" cy="14" r="2" fill="none" stroke="currentColor" stroke-width="1.8" />
-            </svg>
-          </button>
-          <button type="button" class="icon-btn" aria-label="Actualiser" onClick={() => void refresh()} disabled={loading}>
-            <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
-              <path
-                d="M16.5 10a6.5 6.5 0 1 1-1.9-4.6M16.5 3.5v3.6h-3.6"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.8"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
-          </button>
+          <Button size="lg" aria-label="Mes spots" icon={<SlidersIcon />} onClick={() => setSheet(true)} />
+          <Button size="lg" aria-label="Actualiser" icon={<RefreshIcon />} loading={loading} onClick={() => void refresh()} />
         </div>
       </header>
 
@@ -250,12 +230,12 @@ export function App() {
       )}
 
       {views && views.length === 0 ? (
-        <section class="card empty">
+        <Glass className="card empty">
           <p>Aucun spot affiché.</p>
-          <button type="button" class="text-btn" onClick={() => setSheet(true)}>
+          <Button variant="filled" onClick={() => setSheet(true)}>
             Choisir mes spots
-          </button>
-        </section>
+          </Button>
+        </Glass>
       ) : views ? (
         views.map((v) => (
           <SpotCard
@@ -268,12 +248,12 @@ export function App() {
           />
         ))
       ) : failed ? (
-        <section class="card error">
+        <Glass className="card error">
           <p>Impossible de charger la météo.</p>
-          <button type="button" class="text-btn" onClick={() => void refresh()}>
+          <Button loading={loading} onClick={() => void refresh()}>
             Réessayer
-          </button>
-        </section>
+          </Button>
+        </Glass>
       ) : (
         spots.map((id) => <SkeletonCard key={id} />)
       )}
@@ -287,9 +267,9 @@ export function App() {
           <a href="https://open-meteo.com/">Open-Meteo</a>
         </p>
         {support === 'ok' && (
-          <button type="button" class="text-btn" onClick={() => void togglePush()} disabled={pushBusy}>
+          <Button variant={pushOn ? 'glass' : 'filled'} loading={pushBusy} onClick={() => void togglePush()}>
             {pushOn ? 'Désactiver les notifications' : 'Activer les notifications'}
-          </button>
+          </Button>
         )}
         {support === 'install' && <p>Notifications : Partager → « Sur l’écran d’accueil », puis ouvre l’app.</p>}
       </footer>
@@ -328,9 +308,23 @@ export function App() {
       />
       <SpotsSheet open={sheet} selected={spots} onChange={changeSpots} onClose={() => setSheet(false)} />
 
-      <div class={`toast${toast.on ? ' on' : ''}`} role="status" aria-live="polite">
+      <Glass variant="regular" className={`toast${toast.on ? ' on' : ''}`} role="status" aria-live="polite">
         {toast.msg}
-      </div>
+      </Glass>
     </main>
   )
 }
+
+const SlidersIcon = () => (
+  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+    <path d="M3 6h7M14 6h3M3 14h3M10 14h7" />
+    <circle cx="12" cy="6" r="2" />
+    <circle cx="8" cy="14" r="2" />
+  </svg>
+)
+
+const RefreshIcon = () => (
+  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M16.5 10a6.5 6.5 0 1 1-1.9-4.6M16.5 3.5v3.6h-3.6" />
+  </svg>
+)

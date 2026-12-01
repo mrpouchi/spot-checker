@@ -1,3 +1,4 @@
+import { Glass } from 'glisse'
 import { dayLabel, days, formatMm, nuanceText, windowRange, type DaySummary, type SpotView } from '../model/summary.ts'
 import { dayOf } from '../model/time.ts'
 
@@ -31,7 +32,7 @@ export function DayList({ views }: { views: SpotView[] }) {
   const columns = { gridTemplateColumns: compact ? `50px repeat(${views.length}, 1fr) 48px` : `64px repeat(${views.length}, 1fr) 80px` }
 
   return (
-    <section class={`card days${compact ? ' compact' : ''}`} aria-labelledby="days-title">
+    <Glass className={`card days${compact ? ' compact' : ''}`} role="region" aria-labelledby="days-title">
       <div class="days-row days-head" style={columns}>
         <h2 id="days-title" class="eyebrow">
           7 jours
@@ -53,6 +54,6 @@ export function DayList({ views }: { views: SpotView[] }) {
           </span>
         </div>
       ))}
-    </section>
+    </Glass>
   )
 }

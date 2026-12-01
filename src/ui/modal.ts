@@ -46,14 +46,6 @@ export function useModal(open: boolean) {
   return ref
 }
 
-/** Ferme seulement sur un tap en dehors de la feuille (le fond), pas dans ses marges. */
-export function closeOnBackdrop(e: MouseEvent, onClose: () => void): void {
-  const d = e.currentTarget as HTMLDialogElement
-  if (e.target !== d) return
-  const r = d.getBoundingClientRect()
-  if (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right) onClose()
-}
-
 /**
  * « Balayer vers le bas pour fermer » (comme Photos / les feuilles iOS).
  * La fenêtre suit le doigt ; au relâchement, elle se ferme si on a tiré assez loin ou assez vite,
