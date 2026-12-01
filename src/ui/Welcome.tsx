@@ -1,7 +1,6 @@
 import { Button, Switch } from 'glisse'
 import { useState } from 'preact/hooks'
 import { SPOTS } from '../model/spots.ts'
-import { Backdrop } from './Backdrop.tsx'
 import { useModal } from './modal.ts'
 
 /** Premier lancement : on choisit ses spots avant tout, pour une app épurée dès le départ. */
@@ -20,7 +19,6 @@ export function Welcome({ open, onDone }: { open: boolean; onDone(ids: string[])
       aria-labelledby="welcome-title"
       onCancel={(e) => e.preventDefault()} // il faut choisir
     >
-      <Backdrop />
       <div class="welcome-body">
         <img class="welcome-icon" src={`${import.meta.env.BASE_URL}apple-touch-icon.png`} alt="" width="64" height="64" />
         <h1 id="welcome-title">Tes spots</h1>

@@ -5,7 +5,6 @@ import { SPOTS } from '../model/spots.ts'
 import { buildView, type SpotView } from '../model/summary.ts'
 import { zurichStamp } from '../model/time.ts'
 import { fetchForecast, parseForecast } from '../model/weather.ts'
-import { Backdrop } from './Backdrop.tsx'
 import { DayList } from './DayList.tsx'
 import { InstallHint } from './InstallHint.tsx'
 import { Compose, Gallery, usePhotos, type Draft, type GalleryState } from './Photos.tsx'
@@ -211,7 +210,6 @@ export function App() {
 
   return (
     <main class="app">
-      <Backdrop />
       <header class="top">
         <h1 class="title" onTouchStart={startPress} onTouchEnd={cancelPress} onTouchMove={cancelPress} onTouchCancel={cancelPress} onContextMenu={(e) => e.preventDefault()}>
           Spot Checker

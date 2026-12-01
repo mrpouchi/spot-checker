@@ -44,6 +44,7 @@
 }
 
 :root[data-theme='dark'] {
+  color-scheme: dark;
   --bg: #000000;
   --card: #1c1c1e;
   --text: #f2f2f7;
@@ -151,17 +152,6 @@ button:focus-visible {
   line-height: 18px;
 }
 
-/* Fond flouté derrière tout le verre (Backdrop.tsx). */
-.backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  width: 100%;
-  height: 100lvh;
-  object-fit: cover;
-  pointer-events: none;
-}
-
 .card {
   border-radius: var(--radius);
   padding: 16px;
@@ -192,10 +182,6 @@ button:focus-visible {
 }
 
 /* ─── Spot ────────────────────────────────────────────────────────────────── */
-
-.spot {
-  padding-bottom: 0;
-}
 
 .status {
   margin-top: 4px;
@@ -531,7 +517,6 @@ button:focus-visible {
   flex-wrap: wrap;
   align-items: flex-start;
   gap: 12px;
-  padding-right: 4px;
 }
 
 .install-icon {
@@ -968,7 +953,7 @@ button:focus-visible {
   margin: 0;
   padding: 0;
   border: 0;
-  background: transparent;
+  background: var(--bg);
   color: var(--text);
 }
 
