@@ -6,6 +6,7 @@
 import type { Hour } from '../model/drying.ts'
 import { SPOTS } from '../model/spots.ts'
 import type { Observation } from '../model/observations.ts'
+import type { Factors } from '../model/feedback.ts'
 import { buildView, changed, todayLine, type TodaySignature } from '../model/summary.ts'
 import { dayOf, longDate } from '../model/time.ts'
 
@@ -45,12 +46,13 @@ export function planNotification(
   state: NotifyState,
   force = false,
   observed: Record<string, Observation> = {},
+  factors: Factors = {},
 ): NotifyPlan {
   const today = stamp.slice(0, 10)
   const hour = Number(stamp.slice(11, 13))
   const start = `${today}T${String(DAILY_HOUR).padStart(2, '0')}:00`
 
-  const views = SPOTS.map((s, k) => buildView(s, all[k]!, stamp, 1, observed[s.id]))
+  const views = SPOTS.map((s, k) => buildView(s, all[k]!, stamp, factors[s.id], observed[s.id]))
   const lines = views.map((v) => {
     const dayStart = Math.max(0, v.hours.findIndex((h) => h.time >= start))
     return { id: v.spot.id, ...todayLine(v, dayStart) }

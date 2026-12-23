@@ -1,5 +1,6 @@
 import { CAL } from './calibration.ts'
 import type { Level } from './drying.ts'
+import { latestObservations, type Observation } from './observations.ts'
 
 export type Said = 'dry' | 'wet'
 
@@ -10,14 +11,10 @@ export interface Report {
   predicted: Level
 }
 
-export interface Feedback {
-  factors: Record<string, number> // absent = 1 (pas encore de retour)
-  log: Report[]
-}
+/** Vitesse de séchage apprise par spot, commune à tous (gardée par le Worker). Absent = 1. */
+export type Factors = Record<string, number>
 
-export const EMPTY_FEEDBACK: Feedback = { factors: { bowl: 1, route: 1 }, log: [] }
-
-/** Ajuste la vitesse de séchage du spot selon ce que l'utilisateur a constaté sur place. */
+/** Ajuste la vitesse de séchage du spot selon ce qui a été constaté sur place. */
 export function adjustFactor(factor: number, said: Said, predicted: Level): number {
   const f = CAL.feedback
   let m = 1
@@ -27,9 +24,17 @@ export function adjustFactor(factor: number, said: Said, predicted: Level): numb
   return Math.min(f.max, Math.max(f.min, factor * m))
 }
 
-export function addReport(fb: Feedback, r: Report): Feedback {
-  return {
-    factors: { ...fb.factors, [r.spot]: adjustFactor(fb.factors[r.spot] ?? 1, r.said, r.predicted) },
-    log: [...fb.log, r].slice(-200),
-  }
+/**
+ * Un seul ajustement par spot et par OBS_HOURS : plusieurs appuis (une personne qui insiste, ou plusieurs
+ * riders au même moment) constatent la même chose et ne doivent pas faire dériver le modèle de tous.
+ */
+export function learn(factors: Factors, r: Report, previous: Observation | undefined, stamp: string): Factors {
+  if (previous && latestObservations([previous], stamp)[r.spot]) return factors
+  return { ...factors, [r.spot]: adjustFactor(factors[r.spot] ?? 1, r.said, r.predicted) }
+}
+
+export function parseFactors(value: unknown): Factors {
+  if (!value || typeof value !== 'object') return {}
+  const { min, max } = CAL.feedback
+  return Object.fromEntries(Object.entries(value).filter((e): e is [string, number] => typeof e[1] === 'number' && e[1] >= min && e[1] <= max))
 }

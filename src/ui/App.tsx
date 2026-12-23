@@ -1,6 +1,6 @@
 import { Button, Glass } from 'glisse'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { addReport, type Said } from '../model/feedback.ts'
+import type { Said } from '../model/feedback.ts'
 import { SPOTS } from '../model/spots.ts'
 import { buildView, type SpotView } from '../model/summary.ts'
 import { zurichStamp } from '../model/time.ts'
@@ -11,12 +11,12 @@ import { Compose, Gallery, usePhotos, type Draft, type GalleryState } from './Ph
 import { takenAt } from './photos.ts'
 import { fetchRain, readRain, type MeasuredRain } from './rain.ts'
 import { withMeasuredRain } from '../model/rain.ts'
-import { fetchRecent, flushReports, migrateLocalLog, sendReport } from './reports.ts'
+import { fetchFactors, fetchRecent, flushReports, migrateLocalLog, sendReport } from './reports.ts'
 import { latestObservations, type Observation } from '../model/observations.ts'
 import { claimOwner, isSubscribed, pushSupport, refreshSubscription, subscribe, syncSpots, unsubscribe } from './push.ts'
 import { SkeletonCard, SpotCard } from './SpotCard.tsx'
 import { SpotsSheet } from './SpotsSheet.tsx'
-import { carrySpotsToInstall, hasChosenSpots, readCache, readFeedback, readSpots, writeCache, writeFeedback, writeSpots, type Cached } from './storage.ts'
+import { carrySpotsToInstall, hasChosenSpots, readCache, readFactors, readLog, readSpots, writeCache, writeFactors, writeLog, writeSpots, type Cached } from './storage.ts'
 import { Welcome } from './Welcome.tsx'
 
 const REFRESH_AFTER = 15 * 60_000
@@ -38,7 +38,8 @@ export function App() {
   const [rain, setRain] = useState<MeasuredRain | null>(readRain)
   const [loading, setLoading] = useState(false)
   const [failed, setFailed] = useState(false)
-  const [feedback, setFeedback] = useState(readFeedback)
+  const [log, setLog] = useState(readLog)
+  const [factors, setFactors] = useState(readFactors)
   const [minute, setMinute] = useState(0)
   const [toast, showToast] = useToast()
   const [spots, setSpots] = useState(readSpots)
@@ -49,14 +50,22 @@ export function App() {
     if (inBrowser && hasChosenSpots()) carrySpotsToInstall(readSpots())
   }, [])
   const photos = usePhotos()
-  // Constats des autres riders, rechargés au retour dans l'app.
+  // Constats des autres riders et réglage de séchage commun, rechargés au retour dans l'app.
   const [recent, setRecent] = useState<Observation[]>([])
+  const loadShared = useCallback(() => {
+    void fetchRecent().then(setRecent, () => {})
+    void fetchFactors().then((f) => {
+      writeFactors(f)
+      setFactors(f)
+    }, () => {})
+  }, [])
   useEffect(() => {
-    const load = () => fetchRecent().then(setRecent, () => {})
-    void load()
-    const onVisible = () => document.visibilityState === 'visible' && void load()
+    loadShared()
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') loadShared()
+    }
     document.addEventListener('visibilitychange', onVisible)
-    const every = window.setInterval(load, 5 * 60_000)
+    const every = window.setInterval(loadShared, 5 * 60_000)
     return () => {
       document.removeEventListener('visibilitychange', onVisible)
       clearInterval(every)
@@ -107,22 +116,22 @@ export function App() {
       const all = parseForecast(data.raw, SPOTS.length)
       const stamp = zurichStamp()
       // Le plus récent entre mes constats (immédiats) et ceux des autres riders.
-      const obs = latestObservations([...recent, ...feedback.log], stamp)
-      return SPOTS.flatMap((s, k) => (spots.includes(s.id) ? [buildView(s, withMeasuredRain(s, all[k]!, rain), stamp, feedback.factors[s.id], obs[s.id])] : []))
+      const obs = latestObservations([...recent, ...log], stamp)
+      return SPOTS.flatMap((s, k) => (spots.includes(s.id) ? [buildView(s, withMeasuredRain(s, all[k]!, rain), stamp, factors[s.id], obs[s.id])] : []))
     } catch {
       return null
     }
     // `minute` fait avancer « maintenant » sans refetch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, feedback, minute, spots, recent, rain])
+  }, [data, log, factors, minute, spots, recent, rain])
 
   const report = (view: SpotView, said: Said) => {
     const cur = view.states[view.now]!
     const r = { at: zurichStamp(), spot: view.spot.id, said, predicted: cur.level }
-    const next = addReport(feedback, r)
-    setFeedback(next)
-    writeFeedback(next)
-    // Anonyme : sert à recalibrer le modèle pour tout le monde.
+    const next = [...log, r].slice(-200)
+    setLog(next)
+    writeLog(next)
+    // Anonyme : corrige l'état et ajuste le séchage pour tout le monde (calculé par le Worker).
     sendReport({ ...r, ...(cur.nuance ? { nuance: cur.nuance } : {}) })
     showToast(said === 'wet' ? 'Merci, c’est noté : mouillé pour tout le monde' : 'Merci, c’est noté : sec pour tout le monde')
   }
@@ -135,7 +144,7 @@ export function App() {
   useEffect(() => {
     void isSubscribed().then(setPushOn, () => {})
     void refreshSubscription(spots).catch(() => {})
-    migrateLocalLog(feedback.log)
+    migrateLocalLog(log)
     void flushReports() // retours restés en attente (envoyés hors ligne)
   }, [])
   const togglePush = async () => {

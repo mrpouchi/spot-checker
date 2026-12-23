@@ -1,4 +1,5 @@
 /** Envoi des retours terrain au serveur, avec une file d'attente si on est hors ligne (au spot, réseau faible). */
+import { parseFactors, type Factors } from '../model/feedback.ts'
 import { isObservation, type Observation } from '../model/observations.ts'
 import type { SentReport } from '../notify/reports.ts'
 import { PUSH_API } from './push.ts'
@@ -76,4 +77,11 @@ export async function fetchRecent(): Promise<Observation[]> {
   if (!res.ok) throw new Error(`serveur ${res.status}`)
   const list = (await res.json()) as unknown
   return Array.isArray(list) ? list.filter(isObservation) : []
+}
+
+/** Vitesse de séchage apprise par spot, la même pour tous. */
+export async function fetchFactors(): Promise<Factors> {
+  const res = await fetch(`${PUSH_API}/factors`, { cache: 'no-cache' })
+  if (!res.ok) throw new Error(`serveur ${res.status}`)
+  return parseFactors(await res.json())
 }

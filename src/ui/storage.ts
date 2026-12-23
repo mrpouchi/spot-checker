@@ -1,9 +1,10 @@
-import { EMPTY_FEEDBACK, type Feedback } from '../model/feedback.ts'
+import { parseFactors, type Factors, type Report } from '../model/feedback.ts'
 import { SPOTS } from '../model/spots.ts'
 import { parseSpots } from '../notify/requests.ts'
 
 const CACHE_KEY = 'vidy:forecast:v1'
 const FEEDBACK_KEY = 'vidy:feedback:v1'
+const FACTORS_KEY = 'vidy:factors:v1'
 const SPOTS_KEY = 'vidy:spots:v1'
 
 export interface Cached {
@@ -31,11 +32,16 @@ function write(key: string, value: unknown): void {
 export const readCache = () => read<Cached>(CACHE_KEY)
 export const writeCache = (c: Cached) => write(CACHE_KEY, c)
 
-export function readFeedback(): Feedback {
-  const fb = read<Feedback>(FEEDBACK_KEY)
-  return fb?.factors && Array.isArray(fb.log) ? { factors: { ...EMPTY_FEEDBACK.factors, ...fb.factors }, log: fb.log } : EMPTY_FEEDBACK
+/** Mes constats sur ce téléphone (l'ancien réglage personnel `factors` est ignoré : il est commun à tous). */
+export function readLog(): Report[] {
+  const log = read<{ log?: unknown }>(FEEDBACK_KEY)?.log
+  return Array.isArray(log) ? (log as Report[]) : []
 }
-export const writeFeedback = (fb: Feedback) => write(FEEDBACK_KEY, fb)
+export const writeLog = (log: Report[]) => write(FEEDBACK_KEY, { log })
+
+/** Dernier réglage de séchage commun reçu, pour l'ouverture hors ligne. */
+export const readFactors = (): Factors => parseFactors(read<unknown>(FACTORS_KEY))
+export const writeFactors = (f: Factors) => write(FACTORS_KEY, f)
 
 /** Spots affichés et notifiés ; tous par défaut. */
 export function readSpots(): string[] {

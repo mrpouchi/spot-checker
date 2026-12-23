@@ -6,6 +6,7 @@
  *  - /photos…           feed de photos des spots (voir worker/photos.ts)
  *  - POST   /reports    retour terrain anonyme « Sec / Mouillé » (recalibrage du modèle)
  *  - GET    /reports    liste des retours (ADMIN_TOKEN)
+ *  - GET    /factors    vitesse de séchage apprise par spot, commune à tous
  *  - POST   /ping       signal anonyme quotidien d'un appareil (compteur d'utilisateurs)
  *  - GET    /stats      utilisateurs actifs par jour, uniques sur 7 et 30 jours (ADMIN_TOKEN)
  *  - GET    /requests   liste des demandes            ┐
@@ -20,6 +21,7 @@ import { VAPID_PUBLIC } from '../src/notify/keys.ts'
 import { bodyFor, planNotification, type NotifyState } from '../src/notify/plan.ts'
 import { followersOf } from '../src/notify/photos.ts'
 import { parseReport } from '../src/notify/reports.ts'
+import { learn, parseFactors } from '../src/model/feedback.ts'
 import { latestObservations, type Observation } from '../src/model/observations.ts'
 import { withMeasuredRain } from '../src/model/rain.ts'
 import { handleRain, measuredRain } from './rain.ts'
@@ -134,7 +136,8 @@ async function run(env: Env, force: boolean) {
   const recent = JSON.parse((await env.SUBS.get('recent')) ?? '{}') as { [spot: string]: Observation }
   const observed = latestObservations(Object.values(recent), stamp)
   const state = JSON.parse((await env.SUBS.get('state')) ?? '{}') as NotifyState
-  const plan = planNotification(all, stamp, state, force, observed)
+  const factors = parseFactors(JSON.parse((await env.SUBS.get('factors')) ?? '{}'))
+  const plan = planNotification(all, stamp, state, force, observed, factors)
   if (plan.kind === 'none') return { stamp, kind: plan.kind }
 
   const result = await broadcast(env, await allRecords(env), (rec) => {
@@ -270,12 +273,21 @@ export default {
       })
       // Dernier constat par spot, visible par tous (heure du serveur : on ne se fie pas à l'horloge du téléphone).
       const recent = JSON.parse((await env.SUBS.get('recent')) ?? '{}') as { [spot: string]: Observation }
-      recent[report.spot] = { spot: report.spot, said: report.said, at: zurichStamp().slice(0, 16) }
+      const stamp = zurichStamp()
+      const factors = parseFactors(JSON.parse((await env.SUBS.get('factors')) ?? '{}'))
+      const learned = learn(factors, report, recent[report.spot], stamp)
+      if (learned[report.spot] !== factors[report.spot]) await env.SUBS.put('factors', JSON.stringify(learned))
+      recent[report.spot] = { spot: report.spot, said: report.said, at: stamp }
       await env.SUBS.put('recent', JSON.stringify(recent))
       return json({ ok: true }, 201, cors)
     }
 
     if (url.pathname === '/rain' && req.method === 'GET') return handleRain(cors)
+
+    if (url.pathname === '/factors' && req.method === 'GET') {
+      const factors = parseFactors(JSON.parse((await env.SUBS.get('factors')) ?? '{}'))
+      return json(factors, 200, { ...cors, 'Cache-Control': 'public, max-age=30' })
+    }
 
     if (url.pathname === '/reports/recent' && req.method === 'GET') {
       const recent = JSON.parse((await env.SUBS.get('recent')) ?? '{}') as { [spot: string]: Observation }
